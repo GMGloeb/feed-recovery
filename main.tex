@@ -1,0 +1,58 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.70}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\E}{\mathbb{E}}
+\renewcommand{\P}{\mathbb{P}}
+\newcommand{\R}{\mathbb{R}}
+
+\title{Snapshot Recovery Under Duplicate and Reordered Market Data}
+\author{Garrett M. Gloeb\\\small University of Nebraska Medical Center}
+\date{December 2026}
+\emergencystretch=2em
+\begin{document}
+\maketitle
+\begin{abstract}
+Two feeds can deliver the same update twice or lose it on both paths. A bounded reorder buffer handles the first case. The second requires an explicit invalid state. This note gives a replay invariant and checks it over finite event traces.
+\end{abstract}
+\section{A gap at time zero}
+Start with a snapshot at sequence ten. Update twelve arrives with predecessor eleven. A timer that uses zero to mean inactive misses a gap starting at replay time zero. A separate occupancy flag resolves the ambiguity. If eleven arrives in time, apply eleven and drain twelve. Otherwise invalidate the book and wait for a replacement snapshot.
+
+\section{A recovery invariant}
+Assume an immutable chain of unique identifiers, increasing along predecessor links. A snapshot at $s$ contains all changes through $s$. An update $(p,c)$ can modify a valid state with frontier $h$ only when $p=h$ and $c>h$. Discard messages with $c\le h$. Buffer other messages by identifier. On overflow or timeout stop publishing. On a fresh snapshot, replace the book, discard covered messages and drain successors in order.
+
+\begin{proposition}
+Each published state is a prefix of the source chain. No update is applied twice between snapshot replacements.
+\end{proposition}
+\begin{proof}
+The snapshot supplies the base prefix. Matching the predecessor extends that prefix by one link. Strict increase excludes any previously applied identifier. Buffering and invalidation publish no new state. Snapshot replacement starts the induction again.
+\end{proof}
+
+\section{Where safety ends}
+The invariant allows a valid but old prefix. It says nothing about freshness. If both feeds lose the last message, a gap timer never observes a successor. A separate age limit or independent heartbeat is needed. Similarly, a reused identifier with different content violates the chain assumption.
+
+The executable model enumerates permutations and omissions of two copies of three changes. For each trace it checks every prefix against a reference chain, then compares the final frontier with the longest available prefix. The model uses consecutive identifiers. The companion C++ implementation uses predecessor links, so numeric gaps alone need not signify loss.
+\section{Reproduction}
+The accompanying \texttt{check.py} runs with the Python standard library. All examples use constructed inputs. The results describe model behavior and establish no claim about returns on a trading venue.
+\end{document}
